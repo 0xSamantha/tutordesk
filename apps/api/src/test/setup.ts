@@ -1,0 +1,14 @@
+import { fileURLToPath } from "node:url";
+import { config } from "dotenv";
+
+config({ path: fileURLToPath(new URL("../../../.env", import.meta.url)), quiet: true });
+
+process.env.NODE_ENV = "test";
+process.env.LOG_LEVEL = "silent";
+process.env.DATABASE_URL =
+  process.env.DATABASE_URL ?? "postgres://tutordesk:tutordesk@localhost:5433/tutordesk";
+process.env.BETTER_AUTH_SECRET =
+  process.env.BETTER_AUTH_SECRET ?? "test-secret-with-at-least-thirty-two-characters";
+process.env.BETTER_AUTH_URL = process.env.BETTER_AUTH_URL ?? "http://localhost:4000";
+process.env.WEB_ORIGIN = process.env.WEB_ORIGIN ?? "http://localhost:5173";
+process.env.APP_BASE_URL = process.env.APP_BASE_URL ?? "http://localhost:5173";

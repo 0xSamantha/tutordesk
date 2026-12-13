@@ -1,0 +1,55 @@
+:root {
+  color-scheme: light;
+
+  --paper: #f6f1e7;
+  --paper-deep: #ece3d3;
+  --surface: #fffdf8;
+  --surface-raised: #ffffff;
+  --ink: #152b3a;
+  --ink-soft: #334a58;
+  --muted: #6b7774;
+  --line: #d9cfbf;
+  --line-strong: #bcae9a;
+  --green: #2f5d50;
+  --green-deep: #203f37;
+  --green-soft: #dce8df;
+  --coral: #c8553d;
+  --coral-soft: #f4ded7;
+  --gold: #b8873f;
+  --danger: #9d3328;
+  --danger-soft: #f7e0dc;
+
+  --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-body: "Inter", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", "Liberation Mono", monospace;
+
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.1875rem;
+  --step-2: 1.5rem;
+  --step-3: 2rem;
+  --step-4: 2.75rem;
+  --step-5: 3.75rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+
+  --radius-sm: 0.35rem;
+  --radius-md: 0.7rem;
+  --radius-lg: 1.1rem;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(21, 43, 58, 0.08);
+  --shadow-md: 0 18px 40px -28px rgba(21, 43, 58, 0.45);
+  --shadow-lg: 0 32px 80px -40px rgba(21, 43, 58, 0.55);
+
+  --focus: 0 0 0 3px var(--paper), 0 0 0 6px var(--green);
+  --transition: 160ms ease;
+}

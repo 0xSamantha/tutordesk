@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+playwright-report/
+test-results/
+apps/web/dist/
+apps/api/dist/
+packages/db/migrations/meta/_journal.json.bak
