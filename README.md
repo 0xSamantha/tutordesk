@@ -4,7 +4,7 @@
 
 TutorDesk is an invite-only tutoring operations app for a solo tutor. It is being built to replace spreadsheets, scattered notes, and manual invoicing with one calm place for scheduling, lesson records, parent updates, and payments.
 
-> **Work in progress.** M0 foundation and the M1.1 student/guardian API are implemented. Scheduling, invitations, the parent portal, billing, email, and production deployment are not. There is no real student data in this repository. Do not treat it as production-ready or compliant with FERPA, COPPA, HIPAA, or SOC 2.
+> **Work in progress.** M1–M5 are complete and M6 launch preparation is in place. Live deployment is pending provider credentials and final review. There is no real student data in this repository. Do not treat it as production-ready or compliant with FERPA, COPPA, HIPAA, or SOC 2.
 
 ## Table of contents
 
@@ -48,6 +48,36 @@ These are from a local development workspace with synthetic data.
 
 ![TutorDesk dashboard](docs/screenshots/dashboard.jpg)
 
+![TutorDesk parent invitation](docs/screenshots/accept-invite.jpg)
+
+![TutorDesk student roster](docs/screenshots/students.jpg)
+
+![TutorDesk student detail](docs/screenshots/student-detail.jpg)
+
+![TutorDesk parent portal](docs/screenshots/parent-portal.jpg)
+
+![TutorDesk parent student view](docs/screenshots/parent-student.jpg)
+
+![TutorDesk availability settings](docs/screenshots/availability.jpg)
+
+![TutorDesk week calendar](docs/screenshots/calendar.jpg)
+
+![TutorDesk lesson detail](docs/screenshots/lesson-detail.jpg)
+
+![TutorDesk recurring series](docs/screenshots/calendar-series.jpg)
+
+![TutorDesk calendar feed](docs/screenshots/settings-feed.jpg)
+
+![TutorDesk lesson notes](docs/screenshots/lesson-notes.jpg)
+
+![TutorDesk parent shared summary](docs/screenshots/parent-shared.jpg)
+
+![TutorDesk invoices](docs/screenshots/invoices.jpg)
+
+![TutorDesk invoice detail](docs/screenshots/invoice-detail.jpg)
+
+![TutorDesk parent invoices](docs/screenshots/portal-invoices.jpg)
+
 ## Current status
 
 Implemented:
@@ -62,19 +92,52 @@ Implemented:
 - React shell with a sign-in screen, protected dashboard, and placeholder routes
 - Student list/create/read/update/archive API with cursor pagination
 - Guardian list/link/unlink API for existing parent accounts
+- Owner-only parent invitations with hashed single-use tokens
+- Public invite validation and acceptance flow
+- Transactional invite email through Resend, with test outbox and local console transports
+- Separate parent portal with role-based routing
+- Parent overview with only linked students
+- Parent student view with shared-summary and invoice placeholders; no private notes or rates
+- Weekly availability rules with overlap rejection
+- Dated availability exceptions for days off and extra hours
+- Availability settings UI with timezone-aware time inputs
+- Week calendar with lesson cards and week navigation
+- Single lesson creation from the calendar or a day slot
+- Lesson detail with reschedule, status, and cancellation
+- Student and tutor conflict checks plus database exclusion constraints
+- Optimistic lesson version checks for edits and cancellation
+- Weekly recurring lesson series with 90-day materialization
+- DST-aware local wall-time generation and readable series summaries
+- Active series list with series-level ending
+- Availability enforcement on lesson and series creation/rescheduling
+- Owner-only availability override with audit events
+- Tokenized read-only ICS feeds for tutors and parents
+- Lesson completion, no-show marking, and note editing
+- Private notes separated from parent-visible summaries and homework
+- Parent portal lesson list with upcoming lessons and shared history
+- Timed lesson reminders sent to the tutor and linked guardians
+- Append-only audit log for sensitive mutations, with owner-only UI
+- Postgres-backed rate limits on auth, API, checkout, exports, and calendar feeds
+- Parent data export/account deletion and owner workspace export/deletion
+- Sentry API/web error reporting with PII scrubbing
+- Local backup/restore scripts and a completed restore drill
+- 10k-lesson load smoke test and axe accessibility checks
+- Fly deployment config, launch checklist, demo seed, and case study
+- Sequential invoices generated from completed/billable no-show lessons
+- Server-computed totals and per-workspace invoice numbering
+- Invoice send, void, and manual paid flows
+- Stripe Checkout sessions and signed, idempotent webhooks
+- Payment receipts and parent portal invoice payment
 - Cross-tenant and role-escalation integration tests
 - GitHub Actions CI for format, lint, typecheck, migrations, unit/integration tests, Playwright, build, and audit
 - Multi-stage Docker image
 
 Not implemented yet:
 
-- Student-management UI
-- Parent invitations and email delivery
-- Parent portal
-- Availability, lessons, recurrence, and conflict handling
-- Lesson notes, summaries, homework, and reminders
-- Invoices, Stripe Checkout, webhooks, and receipts
-- Audit log, rate limits, exports, backups, and production deployment
+- Parent self-service settings
+- Availability rule editing in the UI
+- Tax calculation, partial payments, and invoice PDFs
+- Live deployment, custom domain, live Stripe/Resend/Sentry keys, and provider-side backups
 
 ## Requirements
 
@@ -150,12 +213,17 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `WEB_ORIGIN`            | yes      | Browser origin allowed by CORS, for example `http://localhost:5173`.               |
 | `APP_BASE_URL`          | yes      | Public app origin used in links.                                                   |
 | `LOG_LEVEL`             | no       | Pino log level. Defaults to `info`.                                                |
-| `SENTRY_DSN`            | no       | Sentry DSN. Planned for M5.                                                        |
-| `RESEND_API_KEY`        | no       | Resend API key. Planned for M1.2.                                                  |
-| `EMAIL_FROM`            | no       | Verified sender identity. Planned for M1.2.                                        |
+| `SENTRY_DSN`            | no       | API Sentry DSN.                                                                    |
+| `SENTRY_ENVIRONMENT`    | no       | Sentry environment label.                                                          |
+| `SENTRY_RELEASE`        | no       | Sentry release identifier.                                                         |
+| `VITE_SENTRY_DSN`       | no       | Web Sentry DSN.                                                                    |
+| `RATE_LIMIT_ENABLED`    | no       | Enable Postgres-backed rate limits. Defaults to `true`.                            |
+| `RESEND_API_KEY`        | no       | Resend API key used for invitation email.                                          |
+| `EMAIL_FROM`            | no       | Verified sender identity used for invitation email.                                |
 | `STRIPE_SECRET_KEY`     | no       | Stripe server key. Planned for M4.                                                 |
 | `STRIPE_WEBHOOK_SECRET` | no       | Stripe webhook signing secret. Planned for M4.                                     |
 | `CALENDAR_TOKEN_SECRET` | no       | At least 32 characters. Reserved for signed calendar feeds.                        |
+| `INVITE_EXPIRES_DAYS`   | no       | Invitation lifetime in days. Defaults to `7`.                                      |
 
 ## Development
 
@@ -169,6 +237,13 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `npm run db:generate`                     | Generate a Drizzle migration from the schema             |
 | `npm run db:migrate`                      | Apply migrations                                         |
 | `npm run create-owner`                    | Create the first owner and workspace                     |
+| `npm run db:backup`                       | Write a custom-format database dump                      |
+| `npm run db:restore`                      | Restore a dump into a scratch database                   |
+| `npm run load:seed`                       | Seed 10,000 lessons for load testing                     |
+| `npm run load:smoke`                      | Run autocannon against lesson/student/invoice reads      |
+| `npm run demo:seed`                       | Seed a synthetic demo workspace and accounts             |
+| `./scripts/deploy.sh`                     | Run checks and deploy to Fly                             |
+| `./scripts/smoke-prod.sh`                 | Smoke-test a deployed origin                             |
 | `npm run lint`                            | ESLint                                                   |
 | `npm run format` / `npm run format:check` | Prettier                                                 |
 | `npm run typecheck`                       | TypeScript across workspaces                             |
@@ -197,11 +272,28 @@ The API suite uses a real PostgreSQL database. It creates unique users/workspace
 - Strict input validation and unknown-field rejection
 - Cursor pagination
 - Guardian link/update/unlink and primary-guardian enforcement
+- Invite creation, duplicate prevention, public validation, acceptance, reuse, expiry, and existing-account rejection
+- Transactional invite email rendering and test outbox
+- Parent portal returns only linked students and hides private fields/rates
+- Availability rule CRUD, overlap rejection, and exceptions
+- Lesson create/list/detail/reschedule/cancel and range filtering
+- Student and tutor conflict rejection with typed errors
+- Version conflicts and non-cancelable statuses
+- Recurring series creation, DST wall-time preservation, conflict rejection, and series ending
+- Availability enforcement, owner override, and audit events
+- Tutor/parent ICS feeds, linked-student filtering, token revocation, and private-note exclusion
+- Lesson completion, note editing, no-show, and parent shared-only lesson data
+- Reminder scheduling, rescheduling, cancellation, dispatch, and private-note exclusion
+- Invoice eligibility, numbering, totals, double-invoice prevention, voiding, and manual payment
+- Signed Stripe webhooks, idempotent replay, payment rows, and receipt email
+- Audit writes, owner-only audit access, action filters, and cursor pagination
+- Rate-limit allow/deny behavior, reset windows, and `429` headers
+- Parent/workspace exports and deletion/anonymization behavior
 - Cross-tenant reads and writes returning `404`
 - Parent role escalation returning `403`
 - Health endpoints and JSON 404s
 
-Playwright smoke tests start the API and web servers automatically:
+Playwright tests start the API and web servers automatically. They cover sign-in, the invalid-invitation state, a full student create/edit/guardian-link flow, parent portal access and role separation, availability editing, lesson scheduling, rescheduling, cancellation, completion with shared notes, recurring series creation/ending, calendar feed generation/revocation, invoice creation/send/manual payment, and axe checks on key routes:
 
 ```bash
 npm run test:e2e
@@ -293,7 +385,34 @@ curl -s -b cookies.txt \
   http://localhost:4000/api/v1/students
 ```
 
+Invite a parent:
+
+```bash
+curl -s -b cookies.txt \
+  -H 'content-type: application/json' \
+  -d '{"email":"parent@example.com"}' \
+  http://localhost:4000/api/v1/invites
+```
+
+The student detail page also includes invite and guardian-linking forms, so this workflow can be done without curl.
+
+In development without `RESEND_API_KEY`, the API prints the invite URL to the terminal. With Resend configured, the parent receives the email instead. Tests use an in-memory outbox.
+
 The OpenAPI document is at [docs/openapi.yaml](docs/openapi.yaml).
+
+## Launch
+
+Launch preparation lives in [docs/launch-checklist.md](docs/launch-checklist.md). It covers Neon, Fly, Stripe, Resend, Sentry, DNS, secrets, demo data, smoke checks, backups, and the final review.
+
+The case study is at [docs/CASE_STUDY.md](docs/CASE_STUDY.md). Privacy and terms drafts are at [docs/privacy.md](docs/privacy.md) and [docs/terms.md](docs/terms.md); have them reviewed before collecting real student data.
+
+Seed a synthetic demo workspace with:
+
+```bash
+npm run demo:seed
+```
+
+The script prints the demo owner and parent credentials. Rotate or disable them after portfolio review.
 
 ## Architecture
 
@@ -313,7 +432,7 @@ Built React SPA served by the same process in production
 Key decisions:
 
 - One process serves the API and SPA in production so cookies stay same-origin.
-- Postgres is the only required stateful service. Jobs will use Postgres-backed pg-boss.
+- Postgres is the only required stateful service. Reminders use a Postgres outbox worker; pg-boss can replace it later if the app scales beyond one instance.
 - Every tenant-owned table carries `workspace_id`; repository code scopes reads and writes.
 - The UI is never the authorization boundary.
 - Private tutor notes and parent-visible summaries are separate columns.
@@ -377,23 +496,40 @@ TutorDesk does not claim HIPAA, FERPA, COPPA, or SOC 2 compliance.
 
 ## Known limitations
 
-- The student API has no UI yet.
-- Invitations, parent portal, scheduling, billing, email, and ICS feeds are not implemented.
+- Stripe Checkout requires `STRIPE_SECRET_KEY`; webhooks require `STRIPE_WEBHOOK_SECRET`. Manual payments work without Stripe.
+- Invoice tax is always zero; there is no partial payment, discount UI, or PDF invoice generation.
+- Stripe refunds are recorded by voiding the invoice and releasing its lessons; there is no refund workflow UI.
+- Reminders use a Postgres outbox worker with one attempt per reminder; failed sends are recorded but not retried automatically.
+- Reminder timing uses the workspace `reminder_hours_before` value and has no per-lesson override UI.
+- Availability is enforced only when weekly rules exist; a tutor with no rules can schedule freely.
+- Availability rules can be added and removed in the UI, but not edited in place yet.
+- Recurring series materialize 90 days ahead; automatic extension jobs are not implemented.
+- The UI creates single-weekday weekly series; the API supports daily/weekly rules and multiple weekdays.
+- ICS feeds cover the previous 30 days and next 180 days, and exclude canceled lessons.
+- The parent portal shows upcoming lessons, shared history, and invoice payment; there is no parent invoice detail line-item view.
+- Parent self-service profile and notification settings are not implemented.
+- Student search, bulk import, and unarchive are not implemented.
+- Invite resend and revoke are not implemented.
 - Password reset is not self-serve.
 - The dashboard shows workspace identity and milestone status, not business metrics.
-- No production deployment has been performed from this repository.
-- No audit log, rate limiting, data export, or backup drill yet.
+- No production deployment has been performed from this repository. Fly, Neon, Stripe, Resend, Sentry, and DNS credentials are required.
+- Rate limits are tuned for a single-instance app; revisit thresholds under real traffic.
+- Sentry is optional and no-ops without a DSN. Source-map upload needs Sentry org/project/auth-token secrets.
+- Backup scripts target local Docker Postgres or a PostgreSQL 16 client; production Neon PITR remains a platform setting to configure at launch.
+- Parent deletion anonymizes the account and retains invoice references; workspace deletion hard-deletes tenant data.
+- Audit metadata is deliberately minimal and append-only but has no external tamper-evident storage.
+- Load results are local and single-instance; see `docs/performance.md`.
 - The web bundle currently ships as one chunk; route-level splitting is a later optimization.
 - No real student data is present.
 
 ## Roadmap
 
-1. **M1 — People and access:** student/guardian API is done; invitations, role checks, and the parent portal shell are next.
-2. **M2 — Scheduling:** availability, lessons, recurrence, conflicts, cancellation policy.
-3. **M3 — Notes and portal:** completion, private/shared notes, homework, reminders.
-4. **M4 — Billing:** invoices, Stripe Checkout, webhooks, receipts, manual payments.
-5. **M5 — Hardening:** rate limits, audit log, export/delete, Sentry, backups, load and accessibility tests.
-6. **M6 — Launch:** domain, live keys, demo workspace, screenshots, runbook, case study.
+1. **M1 — People and access:** complete.
+2. **M2 — Scheduling:** complete.
+3. **M3 — Notes and portal:** complete. Completion, private/shared notes, homework, reminders, and parent shared lesson history are done.
+4. **M4 — Billing:** complete. Invoices, Stripe Checkout, webhooks, receipts, and manual payments are done.
+5. **M5 — Hardening:** complete. Audit log, rate limits, export/delete, Sentry, backups, load, and accessibility checks are done.
+6. **M6 — Launch:** preparation complete; live deployment, domain, provider keys, and final portfolio review remain.
 
 ## Contributing
 

@@ -11,8 +11,20 @@ import { auth } from "./auth";
 import { env } from "./env";
 import { logger } from "./lib/logger";
 import { apiNotFound, errorHandler } from "./middleware/errors";
+import { rateLimitByIp } from "./middleware/rate-limit";
 import { healthRouter } from "./routes/health";
+import { auditRouter } from "./routes/audit";
+import { availabilityRouter } from "./routes/availability";
+import { calendarRouter } from "./routes/calendar";
+import { invitesRouter } from "./routes/invites";
+import { invoicesRouter } from "./routes/invoices";
+import { stripeWebhookHandler } from "./routes/stripe";
+import { lessonSeriesRouter } from "./routes/lesson-series";
+import { lessonsRouter } from "./routes/lessons";
 import { meRouter } from "./routes/me";
+import { portalRouter } from "./routes/portal";
+import { privacyRouter } from "./routes/privacy";
+import { membersRouter } from "./routes/members";
 import { studentsRouter } from "./routes/students";
 
 export function createApp() {
@@ -37,6 +49,9 @@ export function createApp() {
         if (error || response.statusCode >= 500) return "error";
         if (response.statusCode >= 400) return "warn";
         return "info";
+      },
+      autoLogging: {
+        ignore: (request) => request.url?.startsWith("/calendar.ics") ?? false,
       },
     }),
   );
@@ -67,12 +82,40 @@ export function createApp() {
     }),
   );
 
+  app.use(
+    "/api/auth",
+    rateLimitByIp({
+      name: "auth-sensitive",
+      points: 20,
+      windowSeconds: 60,
+      match: (request) => /sign-in|sign-up|password|reset/i.test(request.path),
+    }),
+  );
   app.use("/api/auth", toNodeHandler(auth));
+  app.post("/webhooks/stripe", express.raw({ type: "application/json" }), stripeWebhookHandler);
   app.use(express.json({ limit: "100kb" }));
 
   app.use(healthRouter);
+  app.use(
+    "/api/v1",
+    rateLimitByIp({
+      name: "api",
+      points: 300,
+      windowSeconds: 60,
+    }),
+  );
   app.use("/api/v1", meRouter);
+  app.use("/api/v1", auditRouter);
+  app.use("/api/v1", membersRouter);
+  app.use("/api/v1", portalRouter);
+  app.use("/api/v1", privacyRouter);
   app.use("/api/v1", studentsRouter);
+  app.use("/api/v1", invitesRouter);
+  app.use("/api/v1", availabilityRouter);
+  app.use("/api/v1", lessonsRouter);
+  app.use("/api/v1", lessonSeriesRouter);
+  app.use("/api/v1", invoicesRouter);
+  app.use(calendarRouter);
   app.use("/api", apiNotFound);
 
   if (env.NODE_ENV === "production") {

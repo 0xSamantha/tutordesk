@@ -3,7 +3,7 @@ info:
   title: TutorDesk API
   version: 0.1.0
   description: |
-    Implemented API surface. M0 provides auth/session and workspace access. M1.1 adds tenant-scoped student and guardian management. Scheduling, portal, and billing routes are added in later milestones.
+    Implemented API surface. M0 provides auth/session and workspace access. M1.1 adds tenant-scoped student and guardian management. M1.2 adds invitations. M1.3 adds workspace member lookup for the student UI. M1.4 adds the parent portal and shared-only student views. M2.1 adds weekly availability and dated exceptions. M2.2 adds single-lesson scheduling, the week calendar, and conflict checks. M2.3 adds recurring series and DST-aware materialization. M2.4 adds availability enforcement and tokenized read-only calendar feeds. M3 adds lesson completion, notes, homework, reminders, and parent shared history. M4 adds invoices, Stripe Checkout, signed webhooks, receipts, and manual payments. M5 adds audit logging, rate limits, export/delete, and operational hardening.
 servers:
   - url: http://localhost:4000
     description: Local development
@@ -74,6 +74,887 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/availability:
+    get:
+      summary: List the signed-in tutor's availability
+      description: Owner/tutor only. Returns weekly rules and dated exceptions in the workspace timezone.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Availability
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [timezone, rules, exceptions]
+                properties:
+                  timezone:
+                    type: string
+                  rules:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AvailabilityRule"
+                  exceptions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AvailabilityException"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Add a weekly availability rule
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAvailabilityRule"
+      responses:
+        "201":
+          description: Rule created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rule]
+                properties:
+                  rule:
+                    $ref: "#/components/schemas/AvailabilityRule"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: The window overlaps an existing rule
+  /api/v1/availability/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      summary: Update a weekly availability rule
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAvailabilityRule"
+      responses:
+        "200":
+          description: Rule updated
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The merged window overlaps an existing rule
+    delete:
+      summary: Delete a weekly availability rule
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Rule deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/availability/exceptions:
+    post:
+      summary: Add a dated availability exception
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAvailabilityException"
+      responses:
+        "201":
+          description: Exception created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exception]
+                properties:
+                  exception:
+                    $ref: "#/components/schemas/AvailabilityException"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/availability/exceptions/{exceptionId}:
+    parameters:
+      - name: exceptionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      summary: Delete a dated availability exception
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Exception deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/calendar/token:
+    post:
+      summary: Generate or rotate a read-only calendar feed link
+      security:
+        - sessionCookie: []
+      responses:
+        "201":
+          description: Feed link created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scope, url]
+                properties:
+                  scope:
+                    type: string
+                    enum: [tutor, parent]
+                  url:
+                    type: string
+                    format: uri
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    delete:
+      summary: Revoke active calendar feed links
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Feed links revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /calendar.ics:
+    get:
+      summary: Read a tokenized ICS calendar feed
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ICS calendar
+          content:
+            text/calendar:
+              schema:
+                type: string
+        "404":
+          description: Missing, invalid, or revoked token
+
+  /api/v1/lessons/{lessonId}/complete:
+    parameters:
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Complete a lesson
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteLesson"
+      responses:
+        "200":
+          description: Lesson completed
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Version conflict or lesson is not completable
+  /api/v1/lessons/{lessonId}/no-show:
+    parameters:
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Mark a lesson no-show
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoShowLesson"
+      responses:
+        "200":
+          description: Lesson marked no-show
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Version conflict or lesson is not completable
+  /api/v1/lessons/{lessonId}/notes:
+    parameters:
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      summary: Edit notes after completion
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLessonNotes"
+      responses:
+        "200":
+          description: Notes updated
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Version conflict or lesson is not editable
+
+  /api/v1/lesson-series:
+    get:
+      summary: List recurring lesson series
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Series with readable recurrence summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [series]
+                properties:
+                  series:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LessonSeries"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a recurring lesson series
+      description: Materializes up to 90 days of occurrences and rejects any conflict.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLessonSeries"
+      responses:
+        "201":
+          description: Series created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [series, lessonsCreated]
+                properties:
+                  series:
+                    $ref: "#/components/schemas/LessonSeries"
+                  lessonsCreated:
+                    type: integer
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Occurrence conflict or archived student
+  /api/v1/lesson-series/{seriesId}:
+    parameters:
+      - name: seriesId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      summary: End a recurring series
+      description: Marks the series ended and cancels future scheduled lessons. Past lessons are preserved.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Series ended
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [series, canceledFutureLessons, alreadyEnded]
+                properties:
+                  series:
+                    $ref: "#/components/schemas/LessonSeries"
+                  canceledFutureLessons:
+                    type: integer
+                  alreadyEnded:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/lessons:
+    get:
+      summary: List lessons in a date range
+      description: Owner/tutor only. Returns lessons overlapping the requested range.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: studentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [all, scheduled, completed, canceled, no_show]
+            default: all
+      responses:
+        "200":
+          description: Lessons in range
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lessons]
+                properties:
+                  lessons:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/LessonListItem"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Schedule a single lesson
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLesson"
+      responses:
+        "201":
+          description: Lesson created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lesson]
+                properties:
+                  lesson:
+                    $ref: "#/components/schemas/LessonListItem"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Student/tutor conflict or archived student
+  /api/v1/lessons/{lessonId}:
+    parameters:
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Read a lesson
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Lesson and student summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lesson, student]
+                properties:
+                  lesson:
+                    $ref: "#/components/schemas/LessonListItem"
+                  student:
+                    $ref: "#/components/schemas/LessonStudent"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      summary: Reschedule or update a scheduled lesson
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLesson"
+      responses:
+        "200":
+          description: Lesson updated
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Version conflict, non-editable lesson, or time conflict
+  /api/v1/lessons/{lessonId}/cancel:
+    parameters:
+      - name: lessonId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Cancel a scheduled lesson
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelLesson"
+      responses:
+        "200":
+          description: Lesson canceled
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Version conflict or lesson is not cancelable
+
+  /api/v1/portal/lessons:
+    get:
+      summary: List shared lesson history for the signed-in parent
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: studentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Shared lesson history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lessons]
+                properties:
+                  lessons:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PortalLesson"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/audit-events:
+    get:
+      summary: List owner audit events
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: entityType
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Audit events
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/workspace/export:
+    get:
+      summary: Export workspace data as JSON
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: JSON attachment
+  /api/v1/workspace/delete:
+    post:
+      summary: Permanently delete a workspace
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteWorkspace"
+      responses:
+        "204":
+          description: Workspace deleted
+        "400":
+          description: Confirmation mismatch
+        "401":
+          description: Invalid password
+  /api/v1/portal/export:
+    get:
+      summary: Export the signed-in parent's data
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: JSON attachment
+  /api/v1/portal/delete-account:
+    post:
+      summary: Anonymize and disable a parent account
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccount"
+      responses:
+        "204":
+          description: Account anonymized
+        "401":
+          description: Invalid password
+
+  /api/v1/invoices:
+    get:
+      summary: List invoices
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Invoices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invoices]
+                properties:
+                  invoices:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/InvoiceSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Generate an invoice from eligible lessons
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoice"
+      responses:
+        "201":
+          description: Invoice created
+        "409":
+          description: Lessons are not eligible or already invoiced
+  /api/v1/invoices/eligible:
+    get:
+      summary: List eligible completed lessons for a guardian
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: parentUserId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Eligible lessons
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lessons]
+                properties:
+                  lessons:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EligibleLesson"
+  /api/v1/invoices/{invoiceId}:
+    parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Read an invoice with line items
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Invoice detail
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/invoices/{invoiceId}/send:
+    parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Email an invoice
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Invoice email sent
+        "409":
+          description: Invoice cannot be sent
+  /api/v1/invoices/{invoiceId}/void:
+    parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Void an invoice and release its lessons
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Invoice voided
+        "409":
+          description: Paid invoices cannot be voided
+  /api/v1/invoices/{invoiceId}/mark-paid:
+    parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Record a manual payment
+      security:
+        - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkInvoicePaid"
+      responses:
+        "200":
+          description: Invoice marked paid
+  /api/v1/invoices/{invoiceId}/checkout:
+    parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Create a Stripe Checkout link
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Checkout URL
+        "503":
+          description: Stripe is not configured
+  /api/v1/portal/invoices:
+    get:
+      summary: List the signed-in parent's invoices
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Parent invoices
+  /api/v1/portal/invoices/{invoiceId}/checkout:
+    parameters:
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Pay an invoice from the parent portal
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Stripe Checkout URL
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /webhooks/stripe:
+    post:
+      summary: Stripe webhook
+      description: Raw-body signed webhook for checkout, payment, and refund events.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Event acknowledged
+        "400":
+          description: Invalid signature or payload
+
+  /api/v1/portal/students:
+    get:
+      summary: List the signed-in parent's linked students
+      description: Parent only. Returns active students linked through a guardian record. Private notes, rates, and tutor IDs are excluded.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Shared student list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [students]
+                properties:
+                  students:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SharedStudent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/portal/students/{studentId}:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    get:
+      summary: Read a linked student's shared view
+      description: Parent only. Returns 404 if the student is not linked to the signed-in parent.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Shared student view
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [student]
+                properties:
+                  student:
+                    $ref: "#/components/schemas/SharedStudent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/members:
+    get:
+      summary: List active workspace members
+      description: Owner and tutor only. Used by the student UI to link parent accounts.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [owner, tutor, parent, all]
+            default: all
+      responses:
+        "200":
+          description: Workspace members
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Member"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/students:
     get:
       summary: List students in the active workspace
@@ -292,6 +1173,112 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/invites:
+    get:
+      summary: List workspace invitations
+      description: Owner only. Tokens and token hashes are never returned.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Invitations with computed status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Invite"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Invite a parent
+      description: Owner only. Creates a single-use token and sends a transactional email.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvite"
+      responses:
+        "201":
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invite]
+                properties:
+                  invite:
+                    $ref: "#/components/schemas/Invite"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Already a member or a pending invite exists
+  /api/v1/invites/{token}:
+    parameters:
+      - $ref: "#/components/parameters/InviteToken"
+    get:
+      summary: Validate an invitation
+      description: Public. Returns workspace and email information for a pending invite.
+      responses:
+        "200":
+          description: Pending invitation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invite]
+                properties:
+                  invite:
+                    $ref: "#/components/schemas/InvitePreview"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          description: Invitation expired or already used
+  /api/v1/invites/{token}/accept:
+    parameters:
+      - $ref: "#/components/parameters/InviteToken"
+    post:
+      summary: Accept an invitation
+      description: Public. Creates the parent account and active workspace membership.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInvite"
+      responses:
+        "201":
+          description: Account and membership created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account:
+                    $ref: "#/components/schemas/AcceptedAccount"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: An account already exists for the invited email
+        "410":
+          description: Invitation expired or already used
+
 components:
   securitySchemes:
     sessionCookie:
@@ -306,6 +1293,14 @@ components:
       schema:
         type: string
         format: uuid
+    InviteToken:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 20
+        maxLength: 200
   schemas:
     CurrentUser:
       type: object
@@ -342,6 +1337,635 @@ components:
               type: string
             currency:
               type: string
+    DeleteWorkspace:
+      type: object
+      additionalProperties: false
+      required: [confirmSlug, password]
+      properties:
+        confirmSlug:
+          type: string
+        password:
+          type: string
+    DeleteAccount:
+      type: object
+      additionalProperties: false
+      required: [confirm, password]
+      properties:
+        confirm:
+          type: string
+          const: DELETE
+        password:
+          type: string
+    InvoiceSummary:
+      type: object
+      required:
+        [
+          id,
+          number,
+          status,
+          issueDate,
+          dueDate,
+          totalCents,
+          amountPaidCents,
+          parentUserId,
+          parentName,
+          parentEmail,
+          createdAt,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          type: string
+          enum: [draft, open, paid, void, overdue]
+        issueDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        totalCents:
+          type: integer
+        amountPaidCents:
+          type: integer
+        parentUserId:
+          type: string
+        parentName:
+          type: string
+        parentEmail:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+    CreateInvoice:
+      type: object
+      additionalProperties: false
+      required: [parentUserId, lessonIds]
+      properties:
+        parentUserId:
+          type: string
+        lessonIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+    MarkInvoicePaid:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: [string, "null"]
+          maxLength: 500
+    EligibleLesson:
+      type: object
+      required:
+        [
+          id,
+          studentId,
+          studentFirstName,
+          studentLastInitial,
+          startsAt,
+          endsAt,
+          timezone,
+          status,
+          rateCents,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        studentFirstName:
+          type: string
+        studentLastInitial:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        status:
+          type: string
+          enum: [completed, no_show]
+        rateCents:
+          type: integer
+    CompleteLesson:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        privateNotes:
+          type: [string, "null"]
+          maxLength: 5000
+        sharedSummary:
+          type: [string, "null"]
+          maxLength: 5000
+        homework:
+          type: [string, "null"]
+          maxLength: 5000
+        billable:
+          type: boolean
+    NoShowLesson:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        billable:
+          type: boolean
+          default: true
+        privateNotes:
+          type: [string, "null"]
+          maxLength: 5000
+    UpdateLessonNotes:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        privateNotes:
+          type: [string, "null"]
+          maxLength: 5000
+        sharedSummary:
+          type: [string, "null"]
+          maxLength: 5000
+        homework:
+          type: [string, "null"]
+          maxLength: 5000
+    PortalLesson:
+      type: object
+      required:
+        [
+          id,
+          studentId,
+          studentFirstName,
+          studentLastInitial,
+          startsAt,
+          endsAt,
+          timezone,
+          status,
+          mode,
+          location,
+          sharedSummary,
+          homework,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        studentFirstName:
+          type: string
+        studentLastInitial:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        status:
+          type: string
+          enum: [scheduled, completed, canceled, no_show]
+        mode:
+          type: string
+          enum: [in_person, online]
+        location:
+          type: [string, "null"]
+        sharedSummary:
+          type: [string, "null"]
+        homework:
+          type: [string, "null"]
+    LessonSeries:
+      type: object
+      required:
+        [
+          id,
+          studentId,
+          studentFirstName,
+          studentLastInitial,
+          tutorUserId,
+          rrule,
+          dtstart,
+          timezone,
+          durationMinutes,
+          mode,
+          location,
+          rateCents,
+          status,
+          createdAt,
+          summary,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        studentFirstName:
+          type: string
+        studentLastInitial:
+          type: string
+        tutorUserId:
+          type: string
+        rrule:
+          type: string
+        dtstart:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        durationMinutes:
+          type: integer
+        mode:
+          type: string
+          enum: [in_person, online]
+        location:
+          type: [string, "null"]
+        rateCents:
+          type: integer
+        status:
+          type: string
+          enum: [active, ended]
+        createdAt:
+          type: string
+          format: date-time
+        summary:
+          type: string
+    Recurrence:
+      type: object
+      additionalProperties: false
+      required: [frequency]
+      properties:
+        frequency:
+          type: string
+          enum: [daily, weekly]
+        interval:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 1
+        weekdays:
+          type: array
+          maxItems: 7
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+        until:
+          type: [string, "null"]
+          format: date
+        count:
+          type: integer
+          minimum: 1
+          maximum: 104
+    CreateLessonSeries:
+      type: object
+      additionalProperties: false
+      required: [studentId, startsAt, durationMinutes, mode, recurrence]
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+          minimum: 15
+          maximum: 240
+        mode:
+          type: string
+          enum: [in_person, online]
+        location:
+          type: [string, "null"]
+          maxLength: 300
+        rateCents:
+          type: integer
+          minimum: 0
+        force:
+          type: boolean
+          default: false
+        recurrence:
+          $ref: "#/components/schemas/Recurrence"
+    LessonListItem:
+      type: object
+      required:
+        [
+          id,
+          studentId,
+          studentFirstName,
+          studentLastInitial,
+          tutorUserId,
+          startsAt,
+          endsAt,
+          timezone,
+          mode,
+          location,
+          status,
+          rateCents,
+          version,
+          createdAt,
+          updatedAt,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        studentFirstName:
+          type: string
+        studentLastInitial:
+          type: string
+        tutorUserId:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+        mode:
+          type: string
+          enum: [in_person, online]
+        location:
+          type: [string, "null"]
+        status:
+          type: string
+          enum: [scheduled, completed, canceled, no_show]
+        rateCents:
+          type: integer
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LessonStudent:
+      type: object
+      required: [id, firstName, lastInitial, gradeBand, subjects, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastInitial:
+          type: string
+        gradeBand:
+          type: [string, "null"]
+        subjects:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, archived]
+    CreateLesson:
+      type: object
+      additionalProperties: false
+      required: [studentId, startsAt, durationMinutes, mode]
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+          minimum: 15
+          maximum: 240
+        mode:
+          type: string
+          enum: [in_person, online]
+        location:
+          type: [string, "null"]
+          maxLength: 300
+        rateCents:
+          type: integer
+          minimum: 0
+        force:
+          type: boolean
+          default: false
+    UpdateLesson:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        startsAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+          minimum: 15
+          maximum: 240
+        mode:
+          type: string
+          enum: [in_person, online]
+        location:
+          type: [string, "null"]
+          maxLength: 300
+        rateCents:
+          type: integer
+          minimum: 0
+        force:
+          type: boolean
+    CancelLesson:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        reason:
+          type: [string, "null"]
+          maxLength: 500
+    AvailabilityRule:
+      type: object
+      required: [id, weekday, startTime, endTime, timezone, effectiveFrom, effectiveTo, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d"
+        endTime:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d"
+        timezone:
+          type: string
+        effectiveFrom:
+          type: [string, "null"]
+          format: date
+        effectiveTo:
+          type: [string, "null"]
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+    CreateAvailabilityRule:
+      type: object
+      additionalProperties: false
+      required: [weekday, startTime, endTime]
+      properties:
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d"
+        endTime:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d"
+        timezone:
+          type: string
+        effectiveFrom:
+          type: [string, "null"]
+          format: date
+        effectiveTo:
+          type: [string, "null"]
+          format: date
+    UpdateAvailabilityRule:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        weekday:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d"
+        endTime:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d"
+        timezone:
+          type: string
+        effectiveFrom:
+          type: [string, "null"]
+          format: date
+        effectiveTo:
+          type: [string, "null"]
+          format: date
+    AvailabilityException:
+      type: object
+      required: [id, date, startTime, endTime, kind, reason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        startTime:
+          type: [string, "null"]
+        endTime:
+          type: [string, "null"]
+        kind:
+          type: string
+          enum: [unavailable, available]
+        reason:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+    CreateAvailabilityException:
+      type: object
+      additionalProperties: false
+      required: [date, kind]
+      properties:
+        date:
+          type: string
+          format: date
+        startTime:
+          type: [string, "null"]
+        endTime:
+          type: [string, "null"]
+        kind:
+          type: string
+          enum: [unavailable, available]
+        reason:
+          type: [string, "null"]
+          maxLength: 200
+    SharedStudent:
+      type: object
+      required: [id, firstName, lastInitial, gradeBand, subjects, status, relationship, isPrimary]
+      properties:
+        id:
+          type: string
+          format: uuid
+        firstName:
+          type: string
+        lastInitial:
+          type: string
+        gradeBand:
+          type: [string, "null"]
+        subjects:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [active, archived]
+        relationship:
+          type: string
+        isPrimary:
+          type: boolean
+    Member:
+      type: object
+      required: [userId, name, email, role]
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [owner, tutor, parent]
     Student:
       type: object
       required:
@@ -443,6 +2067,81 @@ components:
         privateNotes:
           type: [string, "null"]
           maxLength: 5000
+    Invite:
+      type: object
+      required: [id, email, role, status, expiresAt, acceptedAt, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [parent]
+        status:
+          type: string
+          enum: [pending, accepted, expired]
+        expiresAt:
+          type: string
+          format: date-time
+        acceptedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    CreateInvite:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    InvitePreview:
+      type: object
+      required: [email, role, workspaceName, expiresAt]
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [parent]
+        workspaceName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    AcceptInvite:
+      type: object
+      additionalProperties: false
+      required: [name, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        password:
+          type: string
+          minLength: 10
+          maxLength: 200
+    AcceptedAccount:
+      type: object
+      required: [email, workspaceId, role]
+      properties:
+        email:
+          type: string
+          format: email
+        workspaceId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [parent]
     Guardian:
       type: object
       required: [userId, name, email, relationship, isPrimary, receivesInvoices]
@@ -485,3 +2184,10 @@ components:
       description: Resource not found
     ValidationError:
       description: Invalid request
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds to wait before retrying

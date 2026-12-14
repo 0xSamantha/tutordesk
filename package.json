@@ -26,7 +26,12 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "npm run db:migrate -w @tutordesk/db",
     "db:reset": "docker compose down -v && docker compose up -d --wait db && npm run db:migrate",
-    "create-owner": "npm run create-owner -w @tutordesk/api --"
+    "create-owner": "npm run create-owner -w @tutordesk/api --",
+    "db:backup": "bash scripts/backup-db.sh",
+    "db:restore": "bash scripts/restore-db.sh",
+    "load:seed": "tsx scripts/seed-load.ts",
+    "load:smoke": "tsx scripts/load-smoke.ts",
+    "demo:seed": "tsx scripts/seed-demo.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -39,6 +44,9 @@
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.75.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@sentry/vite-plugin": "^11.27.0",
+    "autocannon": "^9.0.0"
   }
 }

@@ -8,5 +8,5 @@ export default defineConfig({
   outDir: "dist",
   clean: true,
   sourcemap: true,
-  noExternal: ["@tutordesk/db", "@tutordesk/shared"],
+  noExternal: ["@tutordesk/db", "@tutordesk/emails", "@tutordesk/shared"],
 });

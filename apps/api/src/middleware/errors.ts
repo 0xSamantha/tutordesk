@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../lib/errors";
 import { logger } from "../lib/logger";
+import { captureServerException } from "../lib/sentry";
 
 export function apiNotFound(_request: Request, response: Response) {
   response.status(404).json({
@@ -47,6 +48,7 @@ export function errorHandler(
     return;
   }
 
+  captureServerException(error, requestId);
   logger.error({ err: error, requestId }, "Unhandled request error");
 
   response.status(500).json({

@@ -1,6 +1,6 @@
 # Architecture
 
-## Current M1.1 shape
+## Current M6 launch-prepared shape
 
 ```
 Browser (React SPA)
@@ -10,6 +10,18 @@ Express API (Node 22)
   |-- PostgreSQL 16 (Drizzle)
   |-- Better Auth tables in the same database
   |-- workspace-scoped student/guardian repositories
+  |-- invite tokens and parent membership acceptance
+  |-- student roster and guardian management UI
+  |-- role-separated parent portal with shared-only DTOs
+  |-- weekly availability rules and dated exceptions
+  |-- single lessons with week calendar and conflict checks
+  |-- recurring series with DST-aware materialization
+  |-- availability enforcement and tokenized ICS feeds
+  |-- lesson notes, completion, shared parent history, and reminders
+  |-- invoices, Stripe Checkout, signed webhooks, and receipts
+  |-- audit log, Postgres rate limits, export/delete, and Sentry
+  |-- Fly launch config, demo seed, and launch checklist
+  |-- Resend email (test outbox / console in local dev)
   |-- /health and /ready
   v
 Static SPA build in production
@@ -27,7 +39,7 @@ Fly.io: one Docker image
   |-- release command: bundled migration script
   |
   |-- Neon PostgreSQL (pooled app connection, direct migration connection)
-  |-- pg-boss jobs
+  |-- Postgres reminder outbox worker (pg-boss later if needed)
   |-- Resend email
   |-- Stripe Checkout and webhooks
   |-- Sentry

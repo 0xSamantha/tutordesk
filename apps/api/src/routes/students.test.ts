@@ -152,6 +152,20 @@ describe("student and guardian API", () => {
     expect(create.status).toBe(403);
   });
 
+  it("lists workspace members for guardian linking", async () => {
+    const parents = await agentA.get("/api/v1/members?role=parent");
+    expect(parents.status).toBe(200);
+    expect(parents.body.members).toHaveLength(1);
+    expect(parents.body.members[0].userId).toBe(parentAId);
+
+    const all = await agentA.get("/api/v1/members");
+    expect(all.status).toBe(200);
+    expect(all.body.members.length).toBeGreaterThanOrEqual(2);
+
+    const denied = await agentParent.get("/api/v1/members");
+    expect(denied.status).toBe(403);
+  });
+
   it("does not expose another workspace's student", async () => {
     const createdB = await createStudent(agentB, { firstName: "Other" });
     expect(createdB.status).toBe(201);

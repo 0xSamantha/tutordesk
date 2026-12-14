@@ -25,7 +25,7 @@ export function DashboardPage() {
               : "Set up your workspace to get started."}
           </p>
         </div>
-        <span className="stage-badge">M0 foundation</span>
+        <span className="stage-badge">M5 complete</span>
       </section>
 
       {me.isLoading ? (
@@ -67,13 +67,14 @@ export function DashboardPage() {
 
             <article className="card">
               <p className="card-kicker">Next milestone</p>
-              <h2>People and access</h2>
+              <h2>Launch</h2>
               <p>
-                M1 adds students, guardians, invitations, role checks, and the parent portal shell.
+                M6 adds a custom domain, live keys, a demo workspace, final screenshots, and a
+                launch case study.
               </p>
               <p className="card-note">
-                The foundation is live: monorepo, Postgres, migrations, Better Auth, health checks,
-                and this shell.
+                Audit, rate limits, exports, deletion, backups, load, and accessibility checks are
+                live.
               </p>
             </article>
 
@@ -81,8 +82,8 @@ export function DashboardPage() {
               <p className="card-kicker">Operating principle</p>
               <h2>Keep private notes private.</h2>
               <p>
-                Parent-facing views will be built from shared summaries only. Tutor notes never
-                leave the owner’s side of the desk.
+                Parent-facing views are built from shared summaries only. Tutor notes never leave
+                the owner’s side of the desk.
               </p>
             </article>
           </section>
@@ -90,14 +91,14 @@ export function DashboardPage() {
           <section className="next-steps" aria-labelledby="next-steps-title">
             <div>
               <p className="eyebrow">What is ready</p>
-              <h2 id="next-steps-title">A verified foundation</h2>
+              <h2 id="next-steps-title">Scheduling foundations</h2>
             </div>
             <ul className="check-list">
-              <li>Owner login with secure sessions</li>
-              <li>Postgres schema and migrations</li>
-              <li>Tenant-aware workspace membership</li>
-              <li>Health and readiness endpoints</li>
-              <li>CI, formatting, linting, and type checks</li>
+              <li>Audit log and Postgres-backed rate limits</li>
+              <li>Parent and workspace export/delete flows</li>
+              <li>Backup and restore drill</li>
+              <li>10k-lesson load smoke test</li>
+              <li>Automated accessibility checks</li>
             </ul>
           </section>
         </>

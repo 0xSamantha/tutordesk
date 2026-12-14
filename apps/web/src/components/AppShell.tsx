@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { NavLink, useNavigate } from "react-router";
 import { authClient } from "../lib/auth-client";
-
-const navItems = ["Calendar", "Students", "Invoices", "Settings"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -14,8 +12,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <header className="topbar">
-        <a className="brand" href="/" aria-label="TutorDesk home">
+        <a className="brand" href="/">
           <span className="brand-mark" aria-hidden="true">
             TD
           </span>
@@ -25,15 +26,37 @@ export function AppShell({ children }: { children: ReactNode }) {
         </a>
 
         <nav className="topnav" aria-label="Main">
-          <a className="topnav-link is-current" href="/" aria-current="page">
+          <NavLink
+            className={({ isActive }) => (isActive ? "topnav-link is-current" : "topnav-link")}
+            to="/"
+            end
+          >
             Dashboard
-          </a>
-          {navItems.map((item) => (
-            <span className="topnav-link is-pending" key={item} aria-disabled="true">
-              {item}
-              <span className="soon-tag">soon</span>
-            </span>
-          ))}
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "topnav-link is-current" : "topnav-link")}
+            to="/students"
+          >
+            Students
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "topnav-link is-current" : "topnav-link")}
+            to="/calendar"
+          >
+            Calendar
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "topnav-link is-current" : "topnav-link")}
+            to="/invoices"
+          >
+            Invoices
+          </NavLink>
+          <NavLink
+            className={({ isActive }) => (isActive ? "topnav-link is-current" : "topnav-link")}
+            to="/settings"
+          >
+            Settings
+          </NavLink>
         </nav>
 
         <button className="button button-quiet" type="button" onClick={signOut}>
@@ -41,7 +64,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </button>
       </header>
 
-      <main className="page-shell">{children}</main>
+      <main id="main-content" className="page-shell">
+        {children}
+      </main>
     </div>
   );
 }

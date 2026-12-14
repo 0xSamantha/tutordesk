@@ -20,11 +20,18 @@ const envSchema = z.object({
   APP_BASE_URL: z.string().url(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   SENTRY_DSN: optionalUrl,
+  SENTRY_ENVIRONMENT: optionalString,
+  SENTRY_RELEASE: optionalString,
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   CALENDAR_TOKEN_SECRET: z.preprocess(emptyToUndefined, z.string().min(32).optional()),
+  INVITE_EXPIRES_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  RATE_LIMIT_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
 });
 
 const parsed = envSchema.safeParse(process.env);

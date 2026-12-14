@@ -8,6 +8,7 @@ import {
 } from "@tutordesk/shared";
 import { forbidden, notFound } from "../lib/errors";
 import { findWorkspaceMember, requireWorkspaceAccess } from "../lib/workspace-access";
+import { auditRequest } from "../lib/audit-request";
 import {
   archiveStudent,
   createStudent,
@@ -86,6 +87,14 @@ studentsRouter.post("/students", async (request, response) => {
     primaryTutorId,
   });
 
+  await auditRequest(request, {
+    workspaceId: membership.workspaceId,
+    actorUserId: session.user.id,
+    action: "student.created",
+    entityType: "student",
+    entityId: student.id,
+  });
+
   response.status(201).json({ student: toStudentDto(student) });
 });
 
@@ -127,17 +136,33 @@ studentsRouter.patch("/students/:studentId", async (request, response) => {
     throw notFound("Student not found.");
   }
 
+  await auditRequest(request, {
+    workspaceId: membership.workspaceId,
+    actorUserId: session.user.id,
+    action: "student.updated",
+    entityType: "student",
+    entityId: studentId,
+  });
+
   response.json({ student: toStudentDto(student) });
 });
 
 studentsRouter.delete("/students/:studentId", async (request, response) => {
-  const { membership } = await requireWorkspaceAccess(request, ["owner", "tutor"]);
+  const { session, membership } = await requireWorkspaceAccess(request, ["owner", "tutor"]);
   const studentId = studentIdSchema.parse(request.params.studentId);
   const student = await archiveStudent(membership.workspaceId, studentId);
 
   if (!student) {
     throw notFound("Student not found.");
   }
+
+  await auditRequest(request, {
+    workspaceId: membership.workspaceId,
+    actorUserId: session.user.id,
+    action: "student.archived",
+    entityType: "student",
+    entityId: studentId,
+  });
 
   response.status(204).end();
 });
@@ -155,7 +180,7 @@ studentsRouter.get("/students/:studentId/guardians", async (request, response) =
 });
 
 studentsRouter.post("/students/:studentId/guardians", async (request, response) => {
-  const { membership } = await requireWorkspaceAccess(request, ["owner", "tutor"]);
+  const { session, membership } = await requireWorkspaceAccess(request, ["owner", "tutor"]);
   const studentId = studentIdSchema.parse(request.params.studentId);
   const input = linkGuardianInputSchema.parse(request.body);
 
@@ -177,6 +202,15 @@ studentsRouter.post("/students/:studentId/guardians", async (request, response) 
     throw notFound("Student not found.");
   }
 
+  await auditRequest(request, {
+    workspaceId: membership.workspaceId,
+    actorUserId: session.user.id,
+    action: "guardian.linked",
+    entityType: "student",
+    entityId: studentId,
+    metadata: { guardianUserId: guardian.userId },
+  });
+
   response.status(201).json({
     guardian: {
       userId: guardian.userId,
@@ -190,7 +224,7 @@ studentsRouter.post("/students/:studentId/guardians", async (request, response) 
 });
 
 studentsRouter.delete("/students/:studentId/guardians/:userId", async (request, response) => {
-  const { membership } = await requireWorkspaceAccess(request, ["owner", "tutor"]);
+  const { session, membership } = await requireWorkspaceAccess(request, ["owner", "tutor"]);
   const studentId = studentIdSchema.parse(request.params.studentId);
   const userId = userIdSchema.parse(request.params.userId);
   const removed = await unlinkGuardian(membership.workspaceId, studentId, userId);
@@ -198,6 +232,15 @@ studentsRouter.delete("/students/:studentId/guardians/:userId", async (request, 
   if (!removed) {
     throw notFound("Guardian link not found.");
   }
+
+  await auditRequest(request, {
+    workspaceId: membership.workspaceId,
+    actorUserId: session.user.id,
+    action: "guardian.unlinked",
+    entityType: "student",
+    entityId: studentId,
+    metadata: { guardianUserId: userId },
+  });
 
   response.status(204).end();
 });

@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   time,
   timestamp,
@@ -374,6 +375,30 @@ export const lessons = pgTable(
   ],
 );
 
+export const lessonReminders = pgTable(
+  "lesson_reminders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    runAt: timestamp("run_at", { withTimezone: true }).notNull(),
+    status: text("status").default("pending").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_reminders_lesson_unique").on(table.lessonId),
+    index("lesson_reminders_status_run_idx").on(table.status, table.runAt),
+  ],
+);
+
 export const invoiceLineItems = pgTable(
   "invoice_line_items",
   {
@@ -404,7 +429,7 @@ export const payments = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     invoiceId: uuid("invoice_id")
       .notNull()
-      .references(() => invoices.id, { onDelete: "restrict" }),
+      .references(() => invoices.id, { onDelete: "cascade" }),
     provider: paymentProviderEnum("provider").notNull(),
     providerPaymentId: text("provider_payment_id").unique(),
     amountCents: integer("amount_cents").notNull(),
@@ -423,6 +448,20 @@ export const stripeEvents = pgTable("stripe_events", {
   type: text("type").notNull(),
   processedAt: timestamp("processed_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+export const rateLimitCounters = pgTable(
+  "rate_limit_counters",
+  {
+    keyHash: text("key_hash").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").default(0).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.keyHash, table.windowStart] }),
+    index("rate_limit_expires_idx").on(table.expiresAt),
+  ],
+);
 
 export const auditEvents = pgTable(
   "audit_events",

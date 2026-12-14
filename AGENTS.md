@@ -17,7 +17,7 @@ Stop and escalate after the same error twice, when a budget is spent, or when a 
 
 ## Scope discipline
 
-- M1 is the current milestone. M1.1 (student/guardian API) is done. Do not build M1.2+ work unless the user explicitly moves the milestone.
+- M1–M5 are complete and M6 launch preparation is done. Do not deploy, create provider resources, or use live keys without explicit user approval and available credentials.
 - Do the smallest change that satisfies the request, then stop.
 - Report unrelated bugs and better ideas as a one-line offer, never as completed work.
 - Do not delete or rewrite files outside the task.

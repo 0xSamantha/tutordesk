@@ -10,3 +10,4 @@ test-results/
 apps/web/dist/
 apps/api/dist/
 packages/db/migrations/meta/_journal.json.bak
+backups/

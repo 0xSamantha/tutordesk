@@ -1,8 +1,48 @@
+import type { ReactNode } from "react";
 import { createBrowserRouter } from "react-router";
-import { ProtectedRoute } from "./components/ProtectedRoute";
+import { RoleRoute } from "./components/RoleRoute";
+import { AcceptInvitePage } from "./pages/AcceptInvitePage";
+import { AuditPage } from "./pages/AuditPage";
+import { CalendarPage } from "./pages/CalendarPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { InvoiceDetailPage } from "./pages/InvoiceDetailPage";
+import { InvoiceNewPage } from "./pages/InvoiceNewPage";
+import { InvoicesPage } from "./pages/InvoicesPage";
+import { LessonDetailPage } from "./pages/LessonDetailPage";
+import { LessonNewPage } from "./pages/LessonNewPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { PortalHomePage } from "./pages/PortalHomePage";
+import { PortalInvoicesPage } from "./pages/PortalInvoicesPage";
+import { PortalStudentPage } from "./pages/PortalStudentPage";
+import { StudentDetailPage } from "./pages/StudentDetailPage";
+import { StudentNewPage } from "./pages/StudentNewPage";
+import { StudentsPage } from "./pages/StudentsPage";
+
+function tutorRoute(children: ReactNode) {
+  return (
+    <RoleRoute allow={["owner", "tutor"]} redirectTo="/portal">
+      {children}
+    </RoleRoute>
+  );
+}
+
+function ownerRoute(children: ReactNode) {
+  return (
+    <RoleRoute allow={["owner"]} redirectTo="/">
+      {children}
+    </RoleRoute>
+  );
+}
+
+function parentRoute(children: ReactNode) {
+  return (
+    <RoleRoute allow={["parent"]} redirectTo="/">
+      {children}
+    </RoleRoute>
+  );
+}
 
 export const router = createBrowserRouter([
   {
@@ -11,55 +51,63 @@ export const router = createBrowserRouter([
   },
   {
     path: "/",
-    element: (
-      <ProtectedRoute>
-        <DashboardPage />
-      </ProtectedRoute>
-    ),
+    element: tutorRoute(<DashboardPage />),
   },
   {
     path: "/calendar",
-    element: (
-      <ProtectedRoute>
-        <PlaceholderPage
-          title="Calendar"
-          description="Weekly availability, lessons, recurring series, and conflict checks arrive in M2."
-        />
-      </ProtectedRoute>
-    ),
+    element: tutorRoute(<CalendarPage />),
+  },
+  {
+    path: "/lessons/new",
+    element: tutorRoute(<LessonNewPage />),
+  },
+  {
+    path: "/lessons/:lessonId",
+    element: tutorRoute(<LessonDetailPage />),
   },
   {
     path: "/students",
-    element: (
-      <ProtectedRoute>
-        <PlaceholderPage
-          title="Students"
-          description="Student records, guardian links, and invitations arrive in M1."
-        />
-      </ProtectedRoute>
-    ),
+    element: tutorRoute(<StudentsPage />),
+  },
+  {
+    path: "/students/new",
+    element: tutorRoute(<StudentNewPage />),
+  },
+  {
+    path: "/students/:studentId",
+    element: tutorRoute(<StudentDetailPage />),
   },
   {
     path: "/invoices",
-    element: (
-      <ProtectedRoute>
-        <PlaceholderPage
-          title="Invoices"
-          description="Invoice generation, Stripe Checkout, and receipts arrive in M4."
-        />
-      </ProtectedRoute>
-    ),
+    element: tutorRoute(<InvoicesPage />),
+  },
+  {
+    path: "/invoices/new",
+    element: tutorRoute(<InvoiceNewPage />),
+  },
+  {
+    path: "/invoices/:invoiceId",
+    element: tutorRoute(<InvoiceDetailPage />),
   },
   {
     path: "/settings",
-    element: (
-      <ProtectedRoute>
-        <PlaceholderPage
-          title="Settings"
-          description="Workspace settings, availability rules, and profile controls arrive in M1 and M2."
-        />
-      </ProtectedRoute>
-    ),
+    element: tutorRoute(<SettingsPage />),
+  },
+  {
+    path: "/audit",
+    element: ownerRoute(<AuditPage />),
+  },
+  {
+    path: "/portal",
+    element: parentRoute(<PortalHomePage />),
+  },
+  {
+    path: "/portal/students/:studentId",
+    element: parentRoute(<PortalStudentPage />),
+  },
+  {
+    path: "/portal/invoices",
+    element: parentRoute(<PortalInvoicesPage />),
   },
   {
     path: "/forgot-password",
@@ -81,12 +129,7 @@ export const router = createBrowserRouter([
   },
   {
     path: "/accept-invite/:token",
-    element: (
-      <PlaceholderPage
-        title="Accept invitation"
-        description="Guardian invitations and account creation arrive in M1."
-      />
-    ),
+    element: <AcceptInvitePage />,
   },
   {
     path: "*",
