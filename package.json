@@ -48,5 +48,6 @@
     "@axe-core/playwright": "^4.14.1",
     "@sentry/vite-plugin": "^11.27.0",
     "autocannon": "^9.0.0"
-  }
+  },
+  "license": "GPL-3.0-only"
 }

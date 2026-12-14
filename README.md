@@ -536,3 +536,7 @@ TutorDesk does not claim HIPAA, FERPA, COPPA, or SOC 2 compliance.
 ## Contributing
 
 This is a personal production project. Keep changes small, tested, and scoped to the current milestone. Read [AGENTS.md](AGENTS.md) before making changes.
+
+## License
+
+TutorDesk is licensed under the **GNU General Public License v3.0 only** (`GPL-3.0-only`). See [LICENSE](LICENSE).
