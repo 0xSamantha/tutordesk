@@ -242,7 +242,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `npm run load:seed`                       | Seed 10,000 lessons for load testing                     |
 | `npm run load:smoke`                      | Run autocannon against lesson/student/invoice reads      |
 | `npm run demo:seed`                       | Seed a synthetic demo workspace and accounts             |
-| `./scripts/deploy.sh`                     | Run checks and deploy to Fly                             |
+| `./scripts/deploy.sh`                     | Run checks and deploy to Fly (paid always-on option)     |
 | `./scripts/smoke-prod.sh`                 | Smoke-test a deployed origin                             |
 | `npm run lint`                            | ESLint                                                   |
 | `npm run format` / `npm run format:check` | Prettier                                                 |
@@ -402,7 +402,9 @@ The OpenAPI document is at [docs/openapi.yaml](docs/openapi.yaml).
 
 ## Launch
 
-Launch preparation lives in [docs/launch-checklist.md](docs/launch-checklist.md). It covers Neon, Fly, Stripe, Resend, Sentry, DNS, secrets, demo data, smoke checks, backups, and the final review.
+Launch preparation lives in [docs/launch-checklist.md](docs/launch-checklist.md). For a no-card demo, use **Render Free + Neon Free** via `render.yaml`. Fly.io is optional for a paid always-on deployment.
+
+Render free web services spin down after 15 idle minutes, so lesson reminders pause while the service sleeps. That is acceptable for a portfolio demo; a paid always-on service is required for dependable reminders.
 
 The case study is at [docs/CASE_STUDY.md](docs/CASE_STUDY.md). Privacy and terms drafts are at [docs/privacy.md](docs/privacy.md) and [docs/terms.md](docs/terms.md); have them reviewed before collecting real student data.
 

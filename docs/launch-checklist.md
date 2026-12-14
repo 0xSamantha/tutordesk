@@ -2,6 +2,18 @@
 
 ## Accounts and infrastructure
 
+### Free demo path: Render + Neon
+
+- [ ] Push this repository to GitHub.
+- [ ] Create a Neon Free PostgreSQL 16 project and copy pooled + direct connection strings.
+- [ ] Open Render → **New → Blueprint** and select the repository. Render reads `render.yaml`.
+- [ ] Add the secret environment variables in Render.
+- [ ] Deploy. The Docker command runs migrations before starting the API.
+- [ ] Use the `https://<service>.onrender.com` URL for `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `APP_BASE_URL`.
+- [ ] Expect the free service to sleep after 15 idle minutes; reminders pause while asleep.
+
+### Paid always-on path: Fly + Neon
+
 - [ ] `fly auth login`
 - [ ] Create Neon PostgreSQL 16 project and copy pooled + direct connection strings.
 - [ ] Create Resend account, verify sender domain, set SPF/DKIM/DMARC.
